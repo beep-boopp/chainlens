@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chain Lens — Bitcoin Transaction Visualizer</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="logo">
+        <span class="logo-icon">&#9741;</span>
+        <span class="logo-text">Chain Lens</span>
+      </div>
+      <p class="tagline">Understand any Bitcoin transaction in plain English</p>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- ── Input panel ── -->
+    <section class="panel input-panel" id="input-panel">
+      <div class="tab-bar">
+        <button class="tab-btn active" data-tab="tx">Transaction</button>
+        <button class="tab-btn" data-tab="block">Block Files</button>
+      </div>
+
+      <!-- Transaction tab -->
+      <div id="tab-tx" class="tab-pane active">
+        <label class="field-label" for="fixture-input">
+          Paste a fixture JSON below
+          <span class="hint">(the <code>raw_tx</code> + <code>prevouts</code> format from the README)</span>
+        </label>
+        <textarea
+          id="fixture-input"
+          class="code-area"
+          rows="10"
+          spellcheck="false"
+          placeholder='{ "network": "mainnet", "raw_tx": "0200000...", "prevouts": [...] }'
+        ></textarea>
+        <div class="action-row">
+          <button class="btn-primary" id="btn-analyze">Analyze Transaction</button>
+          <button class="btn-ghost" id="btn-sample">Load Sample</button>
+        </div>
+      </div>
+
+      <!-- Block tab -->
+      <div id="tab-block" class="tab-pane hidden">
+        <p class="info-text">
+          Upload the three raw Bitcoin Core block files. These are the same files
+          produced by Bitcoin Core in the <code>blocks/</code> data directory.
+        </p>
+        <div class="file-grid">
+          <label class="file-label">
+            <span class="file-label-title">Block data <code>blk*.dat</code></span>
+            <input type="file" id="blk-file" accept=".dat,.gz" />
+          </label>
+          <label class="file-label">
+            <span class="file-label-title">Undo data <code>rev*.dat</code></span>
+            <input type="file" id="rev-file" accept=".dat,.gz" />
+          </label>
+          <label class="file-label">
+            <span class="file-label-title">XOR key <code>xor.dat</code></span>
+            <input type="file" id="xor-file" accept=".dat" />
+          </label>
+        </div>
+        <div class="action-row">
+          <button class="btn-primary" id="btn-analyze-block">Analyze Block</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── Loading spinner ── -->
+    <div id="loading" class="loading hidden">
+      <div class="spinner"></div>
+      <p>Analyzing&hellip;</p>
+    </div>
+
+    <!-- ── Error banner ── -->
+    <div id="error-banner" class="error-banner hidden">
+      <strong id="error-code"></strong>
+      <span id="error-message"></span>
+    </div>
+
+    <!-- ── Transaction results ── -->
+    <section id="results-tx" class="results hidden">
+
+      <!-- Story card -->
+      <div class="card story-card" id="story-card"></div>
+
+      <!-- Stats ribbon -->
+      <div class="stats-ribbon" id="stats-ribbon"></div>
+
+      <!-- Warnings -->
+      <div id="warnings-container"></div>
+
+      <!-- Value flow diagram -->
+      <div class="card" id="flow-card">
+        <h2 class="section-title">
+          Value Flow
+          <span class="tooltip-anchor" data-tip="Shows how satoshis move from inputs (left) to outputs (right). The red slice represents the miner fee — value that is intentionally not sent to any address.">?</span>
+        </h2>
+        <div id="flow-diagram"></div>
+      </div>
+
+      <!-- Inputs -->
+      <div class="card" id="inputs-card">
+        <h2 class="section-title">
+          Inputs
+          <span class="badge-count" id="input-count"></span>
+          <span class="tooltip-anchor" data-tip="An input is a reference to a previous output being 'spent'. To send Bitcoin you must consume existing amounts (like spending cash from your wallet). Each input must provide a valid cryptographic proof of ownership.">?</span>
+        </h2>
+        <div id="inputs-list"></div>
+      </div>
+
+      <!-- Outputs -->
+      <div class="card" id="outputs-card">
+        <h2 class="section-title">
+          Outputs
+          <span class="badge-count" id="output-count"></span>
+          <span class="tooltip-anchor" data-tip="An output creates new 'coins' locked to a specific address. Once confirmed, only the owner of that address can spend them in a future transaction.">?</span>
+        </h2>
+        <div id="outputs-list"></div>
+      </div>
+
+      <!-- SegWit savings -->
+      <div class="card hidden" id="segwit-card">
+        <h2 class="section-title">
+          SegWit Discount
+          <span class="tooltip-anchor" data-tip="SegWit (Segregated Witness) moves signature data to a 'witness' area that is counted at 1/4 weight. This makes SegWit transactions cheaper than equivalent legacy transactions even if the raw byte count is the same.">?</span>
+        </h2>
+        <div id="segwit-diagram"></div>
+      </div>
+
+      <!-- Technical details (collapsible) -->
+      <details class="card tech-details" id="tech-details">
+        <summary>Technical Details <span class="chevron">&#9660;</span></summary>
+        <div id="tech-content"></div>
+      </details>
+
+    </section>
+
+    <!-- ── Block results ── -->
+    <section id="results-block" class="results hidden">
+
+      <div class="card story-card" id="block-story-card"></div>
+      <div class="stats-ribbon" id="block-stats-ribbon"></div>
+
+      <div class="card" id="block-script-summary-card">
+        <h2 class="section-title">Output Script Types</h2>
+        <div id="block-script-summary"></div>
+      </div>
+
+      <div class="card" id="block-txlist-card">
+        <h2 class="section-title">Transactions</h2>
+        <div id="block-txlist"></div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- Tooltip element (singleton, moved by JS) -->
+  <div id="tooltip" class="tooltip-box hidden"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
